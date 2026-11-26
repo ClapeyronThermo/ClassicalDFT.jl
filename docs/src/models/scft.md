@@ -24,7 +24,7 @@ swappable components in the style of Clapeyron's cubic equations of state:
   rod-coil block copolymer);
 - a **tuple of interactions** — [`FloryHugginsChi`](@ref), [`SmearedFloryHugginsChi`](@ref),
   [`HelfandCompressibility`](@ref), [`Incompressible`](@ref),
-  [`EdwardsExcludedVolume`](@ref), [`MaierSaupe`](@ref) — whose fields and free energies add;
+  [`EdwardsExcludedVolume`](@ref), [`GaussianCore`](@ref), [`MaierSaupe`](@ref) — whose fields and free energies add;
 - **sequence and topology** given per molecule type through `mol_structure` (linear or
   branched, via [`custom_structure`](@ref ClassicalDFT.custom_structure)) or by a
   sequence descriptor ([Sequence-defined models](@ref)).
@@ -113,6 +113,7 @@ ClassicalDFT.RigidRod
 | [`HelfandCompressibility`](@ref)`(κ)` | `(κ/ρ₀)(ρ₊/ρ₀ − 1)` | soft incompressibility |
 | [`Incompressible`](@ref)`(lambda)` | pressure field `ξ(r)` | enforces `Σρ = ρ₀` exactly |
 | [`EdwardsExcludedVolume`](@ref)`(v)` | `Σ_β v_αβ ρ_β` | good-solvent excluded volume |
+| [`GaussianCore`](@ref)`(ε, σ)` | `Σ_β (u_αβ * ρ_β)`, `u = ε e^{−r²/σ²}` | soft, finite-range repulsion |
 | [`MaierSaupe`](@ref)`(ν)` | orientation-dependent, from `R = ρ⟨uu⟩` | liquid-crystalline alignment |
 
 The model's mean field, bulk free energy and inhomogeneous free energy are sums over the
@@ -129,6 +130,7 @@ ClassicalDFT.SmearedFloryHugginsChi
 ClassicalDFT.HelfandCompressibility
 ClassicalDFT.Incompressible
 ClassicalDFT.EdwardsExcludedVolume
+ClassicalDFT.GaussianCore
 ClassicalDFT.MaierSaupe
 ```
 

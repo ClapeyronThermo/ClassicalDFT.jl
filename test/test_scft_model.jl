@@ -89,6 +89,9 @@
         "SmearedFloryHugginsChi" => SmearedFloryHugginsChi(chi2, 0.4),
         "HelfandCompressibility" => HelfandCompressibility(20.0),
         "EdwardsExcludedVolume"  => EdwardsExcludedVolume([0.7 0.3; 0.3 1.1]),
+        "GaussianCore"           => GaussianCore([1.0 0.5; 0.5 0.8], 0.6),
+        "GaussianCore (pair σ)"  => GaussianCore(Dict(("A","A") => 1.0, ("A","B") => 0.4, ("B","B") => 0.8),
+                                                 Dict(("A","A") => 0.5, ("A","B") => 0.7, ("B","B") => 0.9)),
     ]
 
     @testset "$name: field = δU/δρ and bulk field = uniform field" for (name, int) in scalar_interactions
@@ -114,6 +117,24 @@
         m = SCFTModel([("poly", ["A"=>N])]; rho0=1.0, interactions=(EdwardsExcludedVolume(v),))
         V, T, z = 3.0, 300.0, [0.05]
         @test Clapeyron.pressure(m, V, T, z) / (Clapeyron.R̄ * T) ≈ z[1] / V + v * (z[1] * N / V)^2 / 2 rtol = 1e-10
+    end
+
+    @testset "GaussianCore: σ → 0 at fixed v = επ^{3/2}σ³ recovers Edwards; lamella stays well posed" begin
+        # deviation is the finite-σ correction exp(−k²σ²/4) − 1 ≲ 6e-7 at this grid's k_max
+        v, σ = [0.7 0.3; 0.3 1.1], 1e-4
+        ρ = 0.5 .+ 0.2 .* rand(MersenneTwister(2), 24, 2)
+        wg, we = zero(ρ), zero(ρ)
+        CDFT.compute_fields!(scft_system("AAAAABBBBB"; L=5.0, ng=24,
+            interactions=(GaussianCore(v ./ (π^(3/2) * σ^3), σ),)), ρ, wg)
+        CDFT.compute_fields!(scft_system("AAAAABBBBB"; L=5.0, ng=24,
+            interactions=(EdwardsExcludedVolume(v),)), ρ, we)
+        @test wg ≈ we rtol = 1e-6
+        @test_throws ArgumentError SCFTModel([("x", ["A"=>2])]; rho0=1.0, interactions=(GaussianCore(1.0, 0.0),))
+        sys = scft_system("A"^10 * "B"^10; L=7.0, ng=65,
+            interactions=(FloryHugginsChi([0.0 1.5; 1.5 0.0]), HelfandCompressibility(20.0), GaussianCore(0.5, 0.8)))
+        ρl, r = solve_lamella(sys; tol=1e-9)
+        @test r.converged && !any(isnan, ρl)
+        @test sum(ρl) * CDFT.structure_dz(sys.structure)[1] ≈ 7.0 rtol = 1e-10   # mass conserved
     end
 
     # Lamella that orders well (same parameters as the regression "lamella_dgc" case).
