@@ -3,7 +3,7 @@ Bulk (spatially uniform) thermodynamics including nematic order.
 
 For a uniform phase with molecule densities ρᵢ (per component, the same units as
 `structure.ρbulk`) and uniaxial order Sα per species along a director n (taken as z), the
-free energy density in k_BT per volume is
+free energy density in `k_BT` per volume is
 
     f(ρ, S) = Σᵢ ρᵢ (ln ρᵢ − 1)                          ideal translational entropy
             + Σ_int bulk_f(int, ρ_seg, ρ₀)                isotropic interactions
@@ -125,7 +125,7 @@ _ms_field(nb::NematicBulk, ρ_seg, S) = (nb.nu * (ρ_seg .* S)) ./ nb.model.rho0
 """
     nematic_free_energy(nb::NematicBulk, ρ_mol, S)
 
-Nematic part of the bulk free energy density (k_BT per volume) at molecule densities
+Nematic part of the bulk free energy density (`k_BT` per volume) at molecule densities
 `ρ_mol` and per-species uniaxial order `S`:
 `(1/2ρ₀) Σ ν_αβ ρ_α ρ_β S_α S_β − Σᵢ ρᵢ ln qᵢ(η)`. Zero at `S = 0`.
 """
@@ -197,7 +197,7 @@ end
 """
     bulk_free_energy(nb::NematicBulk, ρ_mol, S)
 
-Total bulk free energy density (k_BT per volume) of a uniform phase: ideal translational
+Total bulk free energy density (`k_BT` per volume) of a uniform phase: ideal translational
 entropy `Σᵢ ρᵢ(ln ρᵢ − 1)`, the isotropic interactions ([`bulk_free_energy_density`](@ref))
 and the nematic part ([`nematic_free_energy`](@ref)).
 """
@@ -210,7 +210,7 @@ end
 """
     bulk_chemical_potential(nb::NematicBulk, ρ_mol, S)
 
-Chemical potential of each molecule type (k_BT), `∂f/∂ρᵢ` at fixed `S`. Equal to the
+Chemical potential of each molecule type (`k_BT`), `∂f/∂ρᵢ` at fixed `S`. Equal to the
 total derivative when `S` is self-consistent (envelope theorem).
 """
 function bulk_chemical_potential(nb::NematicBulk, ρ_mol, S)
@@ -227,7 +227,7 @@ end
 """
     bulk_pressure(nb::NematicBulk, ρ_mol, S)
 
-Pressure (k_BT per volume), `Σᵢ ρᵢ μᵢ − f`.
+Pressure (`k_BT` per volume), `Σᵢ ρᵢ μᵢ − f`.
 """
 bulk_pressure(nb::NematicBulk, ρ_mol, S) =
     sum(ρ_mol .* bulk_chemical_potential(nb, ρ_mol, S)) - bulk_free_energy(nb, ρ_mol, S)
