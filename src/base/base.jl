@@ -279,7 +279,7 @@ Construct a Self-consistent field theory (SCFT) system.
 
 ## Keyword Arguments:
 
-- `mol_structure::Dict{String,<:MolStructure}`: Per molecule type, chain connectivity, e.g. `Dict("diblock" => custom_structure("AAAABBBB"), "solvent" => custom_structure("S"))`.
+- `mol_structure::Dict{String,<:MolStructure}`: Per molecule type, chain connectivity, e.g. `Dict("diblock" => custom_structure("AAAABBBB"), "solvent" => custom_structure("S"))`. Defaults to the model's own `mol_structure`.
 - `ensemble`: Per molecule type, `:canonical` or `:grand_canonical`. Defaults to `:grand_canonical` for every molecule type
 - `n_molecules`: Per molecule type, chain/molecule count — only meaningful (and needed)  for molecule types explicitly marked `:canonical`; defaults to `0` for every type.
 - `external_field`: `nothing` (default), a single `ExternalFieldModel`, or a `Vector{<:ExternalFieldModel}`
@@ -298,6 +298,9 @@ function SCFTSystem(model::EoSModel, structure::DFTStructure, options::DFTOption
         """
     )
 
+    mol_structure === nothing && (mol_structure = model.mol_structure)
+    mol_structure === nothing && throw(ArgumentError(
+        "SCFTSystem needs the molecule topology: pass `mol_structure` here or to the model."))
     # get_species reads off the expanded model (chain order baked into
     # model.groups.i_groups) but SCFTSystem itself keeps the original, unexpanded
     # `model` — SCFT's mean-field fields are per species-letter, not per chain-position

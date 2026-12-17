@@ -181,36 +181,57 @@ ClassicalDFT.SCFTSequenceSystem
 
 ## Bulk thermodynamics
 
-For a uniform isotropic phase, `a_res` (and so every Clapeyron bulk property) and the
-bulk fields come from the interactions' bulk free energies
-([`bulk_free_energy_density`](@ref)); like the SCFT free energy, they exclude chain
-translational entropy, which SCFT counts through the single-chain partition function.
+`SCFTModel` is a Clapeyron `EoSModel`: its `a_res(model, V, T, z)` holds the interactions'
+bulk free energy, so every Clapeyron property and equilibrium function works on it —
+`pressure`, `VT_chemical_potential`, `VT_helmholtz_energy`, `saturation_pressure`,
+`tp_flash`, … — with Clapeyron's units: the model's densities are read as mol/m³ (so
+`rho0` is in mol/m³ and `V` in m³) and energies carry `R̄T`, since the SCFT parameters are in
+`k_BT` units. Like the SCFT free energy, `a_res` excludes chain translational entropy,
+which SCFT counts through the single-chain partition function (Clapeyron's ideal model
+supplies the translational part).
 
-Nematic phases need each molecule's orientational partition function, which depends on
-its sequence, topology and stiffness. [`NematicBulk`](@ref) precomputes that from a system
-(or a model and `mol_structure`), and gives the self-consistent order parameter, free
-energy, chemical potentials, pressure and isotropic–nematic coexistence. Its free energy
-is exactly the uniform limit of the SCFT free energy, and for rigid rods it reproduces
-classical Maier-Saupe theory.
+**Nematic phases.** With a [`MaierSaupe`](@ref) interaction on orientation-resolved
+species, `a_res` also includes the nematic free energy at the self-consistent order
+parameter, whenever the nematic state is the more stable one. That free energy depends on
+each molecule's sequence, topology and stiffness, so pass `mol_structure` to the model
+(sequence models carry their topology already); without it the model warns and its bulk
+stays isotropic. [`nematic_order_parameter`](@ref) reports the order parameter of the
+stable phase at `(V, T, z)`. The nematic free energy is exactly the uniform limit of the
+SCFT free energy, it reproduces classical Maier-Saupe theory for rigid rods, and it is
+differentiable, as Clapeyron requires.
 
 ```julia
-nb = NematicBulk(system)
-bulk_order_parameter(nb, [ρ_molecules])                  # (; S, Δf, converged)
-coex = isotropic_nematic_coexistence(nb, [ρ_iso_guess], [ρ_nem_guess])
-coex.ρ_iso, coex.ρ_nem, coex.S_nem
+model = SCFTModel([("rod", ["A"=>6])]; rho0 = 1.0, L_max = 12,
+    chain = RigidRod(b=1.0),
+    interactions = (HelfandCompressibility(5.0), MaierSaupe(fill(0.7, 1, 1))),
+    mol_structure = Dict("rod" => custom_structure("AAAAAA")))
+
+nematic_order_parameter(model, V, T, z)     # S per species; zeros when isotropic
+pressure(model, V, T, z)                    # includes the nematic branch
+
+# isotropic–nematic coexistence of a pure component: give volume guesses for both phases
+p, v1, v2 = saturation_pressure(model, T, ChemPotVSaturation(vl = v_nematic, vv = v_isotropic))
+
+# mixtures: a global Gibbs-energy minimisation finds the isotropic–nematic split
+tp_flash(mixture, p, T, z, DETPFlash(numphases = 2))
 ```
+
+Two practical notes. Clapeyron's default saturation guesses assume vapour–liquid
+coexistence, so for an isotropic–nematic transition supply both volumes. Its equilibrium
+solvers also only accept states of positive pressure; with soft compressibility a melt
+below `rho0` can have negative pressure. For mixtures, use `DETPFlash`: K-value flashes
+(`RRTPFlash`, `MichelsenTPFlash`) do not converge across the kink in the free energy at
+the transition.
+
+`compute_bulk_fields`, the reference fields of the SCFT solver, are those of the
+isotropic bulk.
 
 ```@docs
 ClassicalDFT.bulk_free_energy_density
 ClassicalDFT.compute_bulk_fields
-ClassicalDFT.NematicBulk
-ClassicalDFT.bulk_order_parameter
+ClassicalDFT.nematic_order_parameter
 ClassicalDFT.nematic_free_energy
-ClassicalDFT.orientational_logq
-ClassicalDFT.bulk_free_energy
-ClassicalDFT.bulk_chemical_potential
-ClassicalDFT.bulk_pressure
-ClassicalDFT.isotropic_nematic_coexistence
+ClassicalDFT.NematicData
 ```
 
 ## Legacy constructors

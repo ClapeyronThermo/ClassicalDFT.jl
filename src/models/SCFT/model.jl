@@ -15,7 +15,7 @@ include("interactions/interactions.jl")
 
 """
     SCFTModel(grouplist; rho0, chain=GaussianChain(), interactions=(), L_max=8,
-              idealmodel=BasicIdeal, references=String[])
+              mol_structure=nothing, idealmodel=BasicIdeal, references=String[])
     SCFTModel(groups::GroupParam; kwargs...)
 
 Modular SCFT model, assembled from swappable components in the style of Clapeyron's
@@ -34,6 +34,9 @@ cubic equations of state (`PR(components; alpha=…, mixing=…)`):
   bulk free energy and inhomogeneous free energy is the sum of their contributions.
 - `rho0` — reference (total segment) density; `L_max` — spherical-harmonic truncation for
   orientation-resolved species (one shared orientation grid).
+- `mol_structure` — optional molecule topology, as for [`SCFTSystem`](@ref), which then
+  uses it by default. Needed for nematic phases in the bulk thermodynamics (`a_res`): a
+  molecule's orientational free energy depends on its sequence and topology.
 
 `a_res` (see [`bulk_free_energy_density`](@ref)) deliberately omits chain translational
 and mixing entropy: SCFT counts that once, through the single-chain partition function `Q`.
@@ -46,13 +49,15 @@ model = SCFTModel([("rodcoil", ["A"=>8, "B"=>8])];
     interactions = (FloryHugginsChi(Dict(("A","B") => 1.2)), HelfandCompressibility(20.0)))
 ```
 """
-struct SCFTModel{I<:IdealModel,U<:Tuple} <: SCFTLatticeFluidModel
+struct SCFTModel{I<:IdealModel,U<:Tuple,MS,N} <: SCFTLatticeFluidModel
     components::Vector{String}
     groups::GroupParam
     rho0::Float64
     chains::Vector{SCFTChainModel}
     interactions::U
     L_max::Int
+    mol_structure::MS       # molecule topology (Dict) or nothing
+    nematic::N              # orientation data for nematic bulk phases (NematicData) or nothing
     idealmodel::I
     references::Vector{String}
 end
@@ -60,7 +65,7 @@ end
 SCFTModel(grouplist; kwargs...) = SCFTModel(GroupParam(grouplist); kwargs...)
 
 function SCFTModel(groups::GroupParam; rho0::Real, chain = GaussianChain(), interactions = (),
-                   L_max::Int = 8, idealmodel = BasicIdeal, references = String[])
+                   L_max::Int = 8, mol_structure = nothing, idealmodel = BasicIdeal, references = String[])
     species = groups.flattenedgroups
     chains = _resolve_chains(chain, species)
     ints = interactions isa SCFTInteractionModel ? (interactions,) : Tuple(interactions)
@@ -68,9 +73,10 @@ function SCFTModel(groups::GroupParam; rho0::Real, chain = GaussianChain(), inte
         "interactions must be SCFTInteractionModels, e.g. (FloryHugginsChi(chi), HelfandCompressibility(20.0))."))
     ints = map(i -> bind_interaction(i, species), ints)
     ideal = init_model(idealmodel, groups.components, String[], false)
-    model = SCFTModel(groups.components, groups, Float64(rho0), chains, ints, L_max, ideal, references)
+    model = SCFTModel(groups.components, groups, Float64(rho0), chains, ints, L_max,
+                      mol_structure, nothing, ideal, references)
     foreach(i -> validate_interaction(i, model), ints)
-    return model
+    return _attach_nematic(model)
 end
 
 export SCFTModel, bulk_free_energy_density
@@ -279,7 +285,8 @@ expanded model is a transient used by `get_species` to read chain order, and
 function expand_model(model::SCFTModel, mol_structure::Dict{String,<:MolStructure})
     expanded_groups, _ = expand_groups(model, mol_structure)
     return SCFTModel(expanded_groups.components, expanded_groups, model.rho0, model.chains,
-                     model.interactions, model.L_max, model.idealmodel, model.references)
+                     model.interactions, model.L_max, model.mol_structure, model.nematic,
+                     model.idealmodel, model.references)
 end
 
 """
@@ -386,7 +393,8 @@ function a_res(model::SCFTLatticeFluidModel, V, T, z)
     Σz = sum(z)
     n_species = sum(z[i] .* model.groups.n_flattenedgroups[i] for i in eachindex(z))
     ρ = n_species ./ V
-    return V * bulk_free_energy_density(model, ρ) / Σz
+    f = bulk_free_energy_density(model, ρ) + nematic_free_energy(model, z ./ V)
+    return V * f / Σz
 end
 
 # Placeholders: ClassicalDFT always evaluates a_res at a prescribed density, never through

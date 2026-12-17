@@ -47,10 +47,13 @@ sequence_system(model; L=6.0, ng=24) = SCFTSequenceSystem(model, CDFT.Uniform1DC
         rn = CDFT.converge!(seq, ρn; tol=1e-10, maxit=3000)
         @test ra.converged && rn.converged
         @test to_blocks(ρn) ≈ ρa rtol = 1e-6
-        nb_blk, nb_seq = NematicBulk(block), NematicBulk(seq)
+        # nematic bulk: same branch from either model (sequence topology comes from its groups)
         for S0 in (0.0, 0.8)
-            @test bulk_order_parameter(nb_seq, [1 / Nc]; S0).Δf ≈ bulk_order_parameter(nb_blk, [1 / Nc]; S0).Δf atol = 1e-9
+            a = CDFT._nematic_branch(block.model.nematic, 1.0, [1 / Nc]; S0)
+            b = CDFT._nematic_branch(model.nematic, 1.0, [1 / Nc]; S0)
+            @test b.Δf ≈ a.Δf atol = 1e-9
         end
+        @test Clapeyron.a_res(model, Float64(Nc), 300.0, [1.0]) ≈ Clapeyron.a_res(block.model, Float64(Nc), 300.0, [1.0]) rtol = 1e-10
     end
 
     @testset "tapered stiffness along the chain" begin

@@ -19,10 +19,9 @@ function scft_system(seq; chain=GaussianChain(), interactions=(HelfandCompressib
                      n_molecules=rho0 * L / count(isletter, seq), propagator=nothing)
     letters = unique(filter(isletter, seq))
     gl = [("mol", [string(l) => count(==(l), seq) for l in letters])]
-    m = SCFTModel(gl; rho0, chain, interactions, L_max)
+    m = SCFTModel(gl; rho0, chain, interactions, L_max, mol_structure=Dict("mol" => CDFT.custom_structure(seq)))
     st = CDFT.Uniform1DCart((0.0, 0.0), [rho0], [0.0, L], ng)
-    sys = CDFT.SCFTSystem(m, st, CDFT.DFTOptions(); mol_structure=Dict("mol" => CDFT.custom_structure(seq)),
-                          ensemble=[:canonical], n_molecules=[n_molecules])
+    sys = CDFT.SCFTSystem(m, st, CDFT.DFTOptions(); ensemble=[:canonical], n_molecules=[n_molecules])
     propagator === nothing && return sys
     return CDFT.SCFTSystem(sys.model, sys.species, sys.structure, propagator(sys), sys.options, sys.external_field)
 end
