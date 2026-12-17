@@ -6,7 +6,7 @@
 # that figure specifically) and the domain period (L=16.5) found by minimizing free
 # energy over the period beforehand -- not re-derived here, to keep the tutorial focused.
 include("common.jl")
-using ClassicalDFT, CairoMakie, Random
+using ClassicalDFT, CairoMakie
 
 N_A, N_B = 14, 6
 N_seg = N_A + N_B
@@ -32,23 +32,8 @@ converge!(system, ρ; verbose=true, tol=1e-5, maxit=3000, beta=5e-3)
 
 save(assetpath("wlc_density.png"), plot(system, ρ))
 
-# Orientation and mean-orientation-field require q_in/q_out resolved in orientation (not
-# just rho, which is already marginalized over u) -- plot_orientation_field/
-# terminal_orientation_anchor/sample_chain all compute that internally from rho (one more
-# propagate! call at the converged field, exactly as compute_densities! itself does
-# internally) since q_in/q_out aren't passed in below. Computed once by hand here instead
-# (compute_propagator_fields) purely to reuse across the anchor/sample_chain calls that
-# follow, rather than repeating that propagate! call for each of them.
-q_in, q_out = ClassicalDFT.compute_propagator_fields(system, ρ)
+# The mean orientation field needs q_in/q_out resolved in orientation (rho is already
+# marginalized over u); plot_orientation_field computes them from rho internally.
+save(assetpath("wlc_orientation_field.png"), ClassicalDFT.plot_orientation_field(system, ρ; species=1))
 
-save(assetpath("wlc_orientation_field.png"),
-     ClassicalDFT.plot_orientation_field(system, ρ; species=1, q_in=q_in, q_out=q_out))
-
-r0, u0, mean_u = ClassicalDFT.terminal_orientation_anchor(system, ρ, 1; orientation=:mean, q_in=q_in, q_out=q_out)
-R1 = ClassicalDFT.sample_chain(system, ρ, 1, r0, u0; rng=MersenneTwister(1), q_in=q_in, q_out=q_out)
-r0N, u0N, _ = ClassicalDFT.terminal_orientation_anchor(system, ρ, N_seg; orientation=:mean, q_in=q_in, q_out=q_out)
-R2 = ClassicalDFT.sample_chain(system, ρ, N_seg, r0N, u0N; rng=MersenneTwister(2), q_in=q_in, q_out=q_out)
-save(assetpath("wlc_chain_conformations.png"),
-     ClassicalDFT.plot_chain_conformations(system, ρ, [R1, R2]))
-
-println("saved wlc_{density,orientation_field,chain_conformations}.png to ", ASSETS)
+println("saved wlc_{density,orientation_field}.png to ", ASSETS)

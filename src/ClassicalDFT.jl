@@ -61,7 +61,7 @@ include("methods/converge.jl")
 include("methods/surface_tension.jl")
 include("methods/interfacial_tension.jl")
 include("methods/adsorption.jl")
-include("methods/chain_sampling.jl")
+include("methods/propagator_fields.jl")
 
 export MolStructure, SMILESStructure, CustomStructure, smiles, custom_structure
 

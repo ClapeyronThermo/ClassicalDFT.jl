@@ -42,13 +42,8 @@ ClassicalDFT.preallocate_propagator
 
 The discrete freely-rotating-chain bending statistics behind [`WLCPropagator`](@ref
 ClassicalDFT.WLCPropagator) — a bond's own persistence-length-to-bond-length ratio `κ = lp/b`
-maps to a per-spherical-harmonic-degree correlation via `bending_eigenvalues`, and
-[`bend_kernel_value`](@ref ClassicalDFT.bend_kernel_value) evaluates the corresponding
-real-space bond-angle density directly (used by [`sample_chain`](@ref
-ClassicalDFT.sample_chain), see [Methods](../api/methods.md)):
+maps to a per-spherical-harmonic-degree correlation via `bending_eigenvalues`:
 
 ```@docs
 ClassicalDFT.bending_eigenvalues
-ClassicalDFT.bend_kernel_value
-ClassicalDFT.legendre_all
 ```

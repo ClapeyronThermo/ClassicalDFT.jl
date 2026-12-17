@@ -7,7 +7,7 @@ melt and converges it to the classic lamellar phase — the SCFT counterpart to 
 [Copolymer Microphase Morphologies](@ref "Copolymer Microphase Morphologies") tutorial's
 classical-DFT route to the same physics — then swaps components of the model, and finally
 turns to semiflexible and rigid chains, whose bond orientation SCFT resolves alongside
-position: nematic order, mean orientation fields and sampled single-chain conformations.
+position: nematic order parameters and mean orientation fields.
 
 ## Building the model
 
@@ -158,8 +158,8 @@ julia> mol_structure = Dict("diblock" => custom_structure("A"^N_A * "B"^N_B))
 ```
 
 This example uses a 2D structure (`LamellarStack2DCart`) rather than 1D, purely so the
-chain-conformation plots later in this tutorial have a second axis to show orientation
-in — the physics itself is uniform along `y`. `core_fraction=f` seeds the core (rod)
+orientation plot later in this tutorial has a second axis to show orientation in — the
+physics itself is uniform along `y`. `core_fraction=f` seeds the core (rod)
 layer at its own composition fraction rather than assuming an even 50/50 split, which
 matters here since the two species have very different lengths:
 
@@ -229,74 +229,23 @@ julia> plot_orientation_field(system, ρ; species=1)
 The arrows flip direction right at the coil domain's own center and again at the
 periodic boundary — a real, reproducible sign structure, not noise (see the
 [`mean_orientation_field`](../api/methods.md#Orientation-(WLC-only)) docstring for why
-this can be a much smaller vector than the nematic order `S` alone would suggest, and
-[Chain Conformation Sampling](../api/methods.md#Chain-Conformation-Sampling-(WLC-only))
-for what's driving it).
+this can be a much smaller vector than the nematic order `S` alone would suggest).
 
 `plot_orientation_field` needs a Makie backend loaded (e.g. `using CairoMakie`) — it's a
 stub in the main package otherwise, following the same pattern as `Makie.plot(system,
-ρ)` itself. Each of the three calls above reruns `propagate!` on its own — fine here,
-but wasteful when calling several of these functions back to back; see the note at the
-end of this section for how to avoid that.
+ρ)` itself.
 
-## Sampling single-chain conformations
-
-Every quantity above — `ρ`, `S`, `⟨u⟩` — is an ensemble-averaged marginal.
-`terminal_orientation_anchor` finds a terminal bead's own most-likely position (and
-either its most-likely or mean orientation there), and `sample_chain` reconstructs one
-full, concrete bead-by-bead realization consistent with the converged field, walking
-away from that anchor:
-
-```julia
-julia> using Random
-
-julia> r0, u0, mean_u_1 = terminal_orientation_anchor(system, ρ, 1; orientation=:mean);
-
-julia> R1 = sample_chain(system, ρ, 1, r0, u0; rng=MersenneTwister(1));
-
-julia> r0N, u0N, mean_u_N = terminal_orientation_anchor(system, ρ, N_A + N_B; orientation=:mean);
-
-julia> R2 = sample_chain(system, ρ, N_A + N_B, r0N, u0N; rng=MersenneTwister(2));
-
-julia> plot_chain_conformations(system, ρ, [R1, R2])
-```
-
-![Two sampled chain conformations, rod segments thick and coil segments thin, over the density difference φ_A-φ_B](../assets/wlc_chain_conformations.png)
-
-Bead `1` is the rod's free end, bead `N_A+N_B` the coil's — each anchored independently
-at its own most-likely position. Every rod-rod bond is exactly rigid (`lp=Inf`), so the
-rod segment of each sampled chain is a perfectly straight line, drawn thick; only the
-flexible coil bonds (and the rod-coil junction) are genuinely random per call, drawn as
-a thin curve through the sampled bead positions. `chain 2` (the coil-anchored draw) is
-faded relative to `chain 1` so the two stay distinguishable without needing a separate
-color per chain — species identity (rod vs. coil) is what the color encodes instead.
-Since a sampled conformation can legitimately wander outside the structure's own
-periodic box (unlike a density profile, which never needs to), `plot_chain_conformations`
-tiles the background to whatever extent the chains actually reach and crops the axes to
-that same extent, rather than showing the full periodic structure around them.
-
-`plot_chain_conformations(system, ρ, [1, N_A + N_B]; orientation=:mean,
-rng=MersenneTwister(1))` anchors and samples both chains internally and produces the
-same figure in one call, without naming `r0`/`u0`/`mean_u_1` individually.
-
-Every call above (`orientation_order_parameter`, `mean_orientation_field`,
-`terminal_orientation_anchor` ×2, `sample_chain` ×2) reran `propagate!` from scratch —
-six times, for the one converged `ρ`. Pass `q_in`/`q_out` explicitly, computed once via
-`compute_propagator_fields`, to skip all but the first:
+Each of the calls above reruns `propagate!` on its own, from `ρ`. When computing several
+orientation quantities for the same converged state, compute the propagators once with
+`compute_propagator_fields` and pass them on:
 
 ```julia
 julia> q_in, q_out = compute_propagator_fields(system, ρ);
 
 julia> S = orientation_order_parameter(system, ρ; axis=1, q_in=q_in, q_out=q_out);
 
-julia> r0, u0, _ = terminal_orientation_anchor(system, ρ, 1; orientation=:mean, q_in=q_in, q_out=q_out);
-
-julia> R1 = sample_chain(system, ρ, 1, r0, u0; rng=MersenneTwister(1), q_in=q_in, q_out=q_out);
+julia> mean_u = mean_orientation_field(system, ρ; q_in=q_in, q_out=q_out);
 ```
-
-Every function in this tutorial takes `q_in`/`q_out` this same way: omit them and they're
-computed from `ρ`; pass them (e.g. from a previous call, or from `compute_propagator_fields`
-directly) and they're used as-is, with no recomputation.
 
 ## Next steps
 
@@ -309,9 +258,9 @@ directly) and they're used as-is, with no recomputation.
   and sampling functions need it passed in:
   `q_in, q_out = compute_propagator_fields(system, ρ, result)` with
   `result = converge!(system, ρ; ...)`.
-- `orientation_order_parameter`/`mean_orientation_field`/`sample_chain` all work
-  identically for `dimension(system) ∈ {1,2,3}` (only `plot_chain_conformations` itself
-  is currently 2D-only) — see [Methods](../api/methods.md) for the full list.
+- `orientation_order_parameter`/`mean_orientation_field` work identically for
+  `dimension(system) ∈ {1,2,3}` (`plot_orientation_field` handles 1D and 2D) — see
+  [Methods](../api/methods.md) for the full list.
 - Sequence-defined chains (a descriptor along the contour instead of blocks) and the
   other interactions are described in [SCFT](../models/scft.md).
 - `LamellarStack1DCart`/`HexLattice2DCart`/`HexLattice3DCart`/`BCC3DCart`/`Gyroid3DCart`
